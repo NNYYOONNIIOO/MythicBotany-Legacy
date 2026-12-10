@@ -30,15 +30,13 @@ public final class MjoellnirHandler {
     private static final long GOLDEN_APPLE_DURATION = 20L * 120L;
 
     public static boolean canHold(EntityPlayer player) {
-        if (player == null || player.capabilities.isCreativeMode) {
+        if (player == null || player.capabilities.isCreativeMode
+                || !ItemThorRing.getThorRing(player).isEmpty()) {
             return true;
         }
-        if (ItemThorRing.getThorRing(player).isEmpty()) {
-            return false;
-        }
-        return !MythicBotanyConfig.mjoellnirRequiresGoldenApple
-                || player.getEntityData().getLong(GOLDEN_APPLE_UNTIL_TAG)
-                >= player.world.getTotalWorldTime();
+        return MythicBotanyConfig.mjoellnirRequiresGoldenApple
+                && player.getEntityData().getLong(GOLDEN_APPLE_UNTIL_TAG)
+                > player.world.getTotalWorldTime();
     }
 
     /** Drops the hammer; conversion to its placed form is controlled by the config. */

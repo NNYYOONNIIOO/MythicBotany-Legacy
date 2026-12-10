@@ -114,7 +114,7 @@ public final class MythicBotanyConfig {
                     "mjoellnirRequiresGoldenApple",
                     Configuration.CATEGORY_GENERAL,
                     DEFAULT_MJOELLNIR_REQUIRE_GOLDEN_APPLE,
-                    "Whether lifting or picking up Mjoellnir requires the player to have eaten a golden apple.");
+                    "Whether eating a golden apple temporarily lets players hold Mjoellnir without wearing the Ring of Thor.");
             mjoellnirFlightSpeed = Math.max(0.01F, configuration.getFloat(
                     "mjoellnirFlightSpeed",
                     Configuration.CATEGORY_GENERAL,

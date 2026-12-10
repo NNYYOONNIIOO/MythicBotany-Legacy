@@ -57,29 +57,28 @@ public class ItemMjoellnir extends ItemSword {
     @Override
     public ActionResult<ItemStack> onItemRightClick(World worldIn, EntityPlayer playerIn, EnumHand handIn) {
         ItemStack stack = playerIn.getHeldItem(handIn);
+        if (worldIn.isRemote) {
+            // The golden apple timer is server-side. Let the server update the held stack and cooldown.
+            return new ActionResult<>(EnumActionResult.SUCCESS, stack);
+        }
         if (!MjoellnirHandler.canHold(playerIn)) {
-            if (!worldIn.isRemote) {
-                ItemStack dropped = stack.copy();
-                stack.setCount(0);
-                playerIn.dropItem(dropped, false);
-            }
+            ItemStack dropped = stack.copy();
+            stack.setCount(0);
+            playerIn.dropItem(dropped, false);
             return new ActionResult<>(EnumActionResult.FAIL, stack);
         }
         if (playerIn.getCooldownTracker().hasCooldown(this)) {
             return new ActionResult<>(EnumActionResult.PASS, stack);
         }
-        if (!worldIn.isRemote) {
-            ItemStack thrownStack = stack.copy();
-            ToolCommons.damageItem(thrownStack, 4, playerIn, AlfsteelRepairHelper.MANA_PER_DURABILITY);
-            EntityMjoellnir thrown = new EntityMjoellnir(worldIn, playerIn, thrownStack);
-            thrown.setCreativeThrow(playerIn.capabilities.isCreativeMode);
-            thrown.shoot(playerIn, playerIn.rotationPitch, playerIn.rotationYaw, 0.0F,
-                    MythicBotanyConfig.mjoellnirFlightSpeed, 1.0F);
-            worldIn.spawnEntity(thrown);
-            worldIn.playSound(null, playerIn.posX, playerIn.posY, playerIn.posZ,
-                    SoundEvents.ENTITY_ARROW_SHOOT, SoundCategory.PLAYERS, 0.8F, 0.8F);
-        }
-        // The server and client both remove the held stack while the projectile is in flight.
+        ItemStack thrownStack = stack.copy();
+        ToolCommons.damageItem(thrownStack, 4, playerIn, AlfsteelRepairHelper.MANA_PER_DURABILITY);
+        EntityMjoellnir thrown = new EntityMjoellnir(worldIn, playerIn, thrownStack);
+        thrown.setCreativeThrow(playerIn.capabilities.isCreativeMode);
+        thrown.shoot(playerIn, playerIn.rotationPitch, playerIn.rotationYaw, 0.0F,
+                MythicBotanyConfig.mjoellnirFlightSpeed, 1.0F);
+        worldIn.spawnEntity(thrown);
+        worldIn.playSound(null, playerIn.posX, playerIn.posY, playerIn.posZ,
+                SoundEvents.ENTITY_ARROW_SHOOT, SoundCategory.PLAYERS, 0.8F, 0.8F);
         // The projectile returns that exact stack to the owner when it reaches them.
         if (!playerIn.capabilities.isCreativeMode) {
             stack.shrink(1);
