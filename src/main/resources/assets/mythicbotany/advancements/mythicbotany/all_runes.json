@@ -1,0 +1,35 @@
+{
+  "parent": "mythicbotany:mythicbotany/root",
+  "display": {
+    "icon": {"item": "mythicbotany:asgard_rune"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.all_runes.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.all_runes.description"}
+  },
+  "criteria": {
+    "botania_0": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 0}]}},
+    "botania_1": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 1}]}},
+    "botania_2": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 2}]}},
+    "botania_3": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 3}]}},
+    "botania_4": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 4}]}},
+    "botania_5": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 5}]}},
+    "botania_6": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 6}]}},
+    "botania_7": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 7}]}},
+    "botania_8": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 8}]}},
+    "botania_9": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 9}]}},
+    "botania_10": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 10}]}},
+    "botania_11": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 11}]}},
+    "botania_12": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 12}]}},
+    "botania_13": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 13}]}},
+    "botania_14": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 14}]}},
+    "botania_15": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:rune", "data": 15}]}},
+    "asgard": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:asgard_rune"}]}},
+    "vanaheim": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:vanaheim_rune"}]}},
+    "alfheim": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:alfheim_rune"}]}},
+    "midgard": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:midgard_rune"}]}},
+    "joetunheim": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:joetunheim_rune"}]}},
+    "muspelheim": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:muspelheim_rune"}]}},
+    "niflheim": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:niflheim_rune"}]}},
+    "nidavellir": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:nidavellir_rune"}]}},
+    "helheim": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:helheim_rune"}]}}
+  }
+}

@@ -5,7 +5,6 @@ import mythicbotany.item.ItemFadedNetherStar;
 
 import mythicbotany.registry.ModItems;
 import mythicbotany.rune.TileCentralRuneHolder;
-import mythicbotany.rune.TileCentralRuneHolder;
 import net.minecraft.block.BlockCauldron;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.item.EntityItem;
@@ -18,8 +17,12 @@ import net.minecraft.tileentity.TileEntityBrewingStand;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
@@ -29,6 +32,9 @@ import vazkii.botania.api.subtile.SubTileFunctional;
 import vazkii.botania.api.subtile.SubTileGenerating;
 import vazkii.botania.api.item.IPetalApothecary;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 
 /** 1.12.2 Botania specialflower subtiles used by MythicBotany. */
@@ -420,6 +426,8 @@ public final class MythicFlowerSubTiles {
     /** Supplies mana to and activates a nearby central rune holder. */
     public static class Petrunia extends SubTileFunctional {
         private static final int RANGE = 6;
+        private final List<BlockPos> nearbyHolders = new ArrayList<>();
+        private int nextHolderScan;
 
         @Override
         public void onUpdate() {
@@ -427,22 +435,54 @@ public final class MythicFlowerSubTiles {
             if (getWorld().isRemote || mana <= 0 || ticksExisted % 5 != 0) {
                 return;
             }
-            for (int x = -RANGE; x <= RANGE; x++) {
-                for (int y = -RANGE; y <= RANGE; y++) {
-                    for (int z = -RANGE; z <= RANGE; z++) {
-                        TileEntity tile = getWorld().getTileEntity(getPos().add(x, y, z));
-                        if (!(tile instanceof TileCentralRuneHolder)) {
-                            continue;
-                        }
-                        int spent = ((TileCentralRuneHolder) tile).tryStartRitualWithMana(mana);
-                        if (spent >= 0) {
-                            mana = Math.max(0, mana - spent);
-                            sync();
-                            return;
+            World world = getWorld();
+            if (ticksExisted >= nextHolderScan) {
+                nextHolderScan = ticksExisted + 20;
+                refreshNearbyHolders(world);
+            }
+            Iterator<BlockPos> holders = nearbyHolders.iterator();
+            while (holders.hasNext()) {
+                BlockPos holder = holders.next();
+                TileEntity tile = world.isBlockLoaded(holder) ? world.getTileEntity(holder) : null;
+                if (!(tile instanceof TileCentralRuneHolder) || tile.isInvalid()) {
+                    holders.remove();
+                    continue;
+                }
+                int spent = ((TileCentralRuneHolder) tile).tryStartRitualWithMana(mana);
+                if (spent >= 0) {
+                    mana -= spent;
+                    supertile.markDirty();
+                    sync();
+                    return;
+                }
+            }
+        }
+
+        private void refreshNearbyHolders(World world) {
+            nearbyHolders.clear();
+            if (!(world instanceof WorldServer)) {
+                return;
+            }
+            BlockPos origin = getPos();
+            for (int x = (origin.getX() - RANGE) >> 4; x <= ((origin.getX() + RANGE) >> 4); x++) {
+                for (int z = (origin.getZ() - RANGE) >> 4; z <= ((origin.getZ() + RANGE) >> 4); z++) {
+                    Chunk chunk = ((WorldServer) world).getChunkProvider().loadedChunks.get(ChunkPos.asLong(x, z));
+                    if (chunk == null || chunk.unloadQueued) {
+                        continue;
+                    }
+                    for (TileEntity tile : chunk.getTileEntityMap().values()) {
+                        BlockPos holder = tile.getPos();
+                        if (tile instanceof TileCentralRuneHolder && !tile.isInvalid()
+                                && Math.abs(holder.getX() - origin.getX()) <= RANGE
+                                && Math.abs(holder.getY() - origin.getY()) <= RANGE
+                                && Math.abs(holder.getZ() - origin.getZ()) <= RANGE) {
+                            nearbyHolders.add(holder.toImmutable());
                         }
                     }
                 }
             }
+            nearbyHolders.sort(Comparator.comparingInt(BlockPos::getX)
+                    .thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ));
         }
 
         @Override public int getMaxMana() { return 1000000; }

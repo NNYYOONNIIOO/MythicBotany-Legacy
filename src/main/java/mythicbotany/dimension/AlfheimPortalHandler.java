@@ -79,16 +79,11 @@ public final class AlfheimPortalHandler {
     /** Called by the Alfheim return portal once per collision tick. */
     public static void onReturnPortalCollision(EntityPlayerMP player, BlockPos portalPos) {
         int dimension = player.world.provider.getDimension();
-        if ((dimension != ModDimensions.ALFHEIM_DIMENSION_ID && dimension != 0)
-                || player.isRiding()) {
+        if (dimension != ModDimensions.ALFHEIM_DIMENSION_ID || player.isRiding()) {
             return;
         }
         if (advancePortalTime(player)) {
-            if (dimension == ModDimensions.ALFHEIM_DIMENSION_ID) {
-                teleportToOverworld(player, portalPos);
-            } else {
-                teleportToAlfheim(player, portalPos);
-            }
+            teleportToOverworld(player, portalPos);
         }
     }
 
@@ -225,7 +220,9 @@ public final class AlfheimPortalHandler {
         lastPortalTicks.put(id, worldTick);
         int time = portalTimes.containsKey(id) ? portalTimes.get(id) + 1 : 1;
         portalTimes.put(id, time);
-        NetworkHandler.sendPortalEffect(player, time);
+        if (time % 5 == 0 || time == PORTAL_TIME) {
+            NetworkHandler.sendPortalEffect(player, time);
+        }
         if (time < PORTAL_TIME) {
             return false;
         }
@@ -264,7 +261,6 @@ public final class AlfheimPortalHandler {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
-        tickReturnPortalWorld(DimensionManager.getWorld(0));
         tickReturnPortalWorld(DimensionManager.getWorld(ModDimensions.ALFHEIM_DIMENSION_ID));
         for (UUID id : new HashSet<>(portalTimes.keySet())) {
             if (!playersInPortal.contains(id)) {

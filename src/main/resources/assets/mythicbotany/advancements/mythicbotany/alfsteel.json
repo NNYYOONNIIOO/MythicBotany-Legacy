@@ -1,0 +1,11 @@
+{
+  "parent": "mythicbotany:mythicbotany/root",
+  "display": {
+    "icon": {"item": "mythicbotany:alfsteel_ingot"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.alfsteel.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.alfsteel.description"}
+  },
+  "criteria": {
+    "alfsteel": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:alfsteel_ingot"}]}}
+  }
+}

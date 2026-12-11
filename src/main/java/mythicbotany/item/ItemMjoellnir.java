@@ -4,6 +4,8 @@ import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 import mythicbotany.entity.EntityMjoellnir;
 import mythicbotany.config.MythicBotanyConfig;
+import mythicbotany.registry.ModBlocks;
+import net.minecraft.block.SoundType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.EntityLivingBase;
@@ -18,8 +20,10 @@ import net.minecraft.item.ItemSword;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundCategory;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import vazkii.botania.common.item.equipment.tool.ToolCommons;
 
@@ -57,6 +61,9 @@ public class ItemMjoellnir extends ItemSword {
     @Override
     public ActionResult<ItemStack> onItemRightClick(World worldIn, EntityPlayer playerIn, EnumHand handIn) {
         ItemStack stack = playerIn.getHeldItem(handIn);
+        if (playerIn.isSneaking()) {
+            return new ActionResult<>(EnumActionResult.PASS, stack);
+        }
         if (worldIn.isRemote) {
             // The golden apple timer is server-side. Let the server update the held stack and cooldown.
             return new ActionResult<>(EnumActionResult.SUCCESS, stack);
@@ -76,7 +83,9 @@ public class ItemMjoellnir extends ItemSword {
         thrown.setCreativeThrow(playerIn.capabilities.isCreativeMode);
         thrown.shoot(playerIn, playerIn.rotationPitch, playerIn.rotationYaw, 0.0F,
                 MythicBotanyConfig.mjoellnirFlightSpeed, 1.0F);
-        worldIn.spawnEntity(thrown);
+        if (!worldIn.spawnEntity(thrown)) {
+            return new ActionResult<>(EnumActionResult.FAIL, stack);
+        }
         worldIn.playSound(null, playerIn.posX, playerIn.posY, playerIn.posZ,
                 SoundEvents.ENTITY_ARROW_SHOOT, SoundCategory.PLAYERS, 0.8F, 0.8F);
         // The projectile returns that exact stack to the owner when it reaches them.
@@ -85,6 +94,39 @@ public class ItemMjoellnir extends ItemSword {
         }
         playerIn.getCooldownTracker().setCooldown(this, MythicBotanyConfig.mjoellnirLaunchCooldown);
         return new ActionResult<>(EnumActionResult.SUCCESS, stack);
+    }
+
+    @Override
+    public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos,
+                                      EnumHand hand, EnumFacing face, float hitX, float hitY, float hitZ) {
+        if (!player.isSneaking()) {
+            return EnumActionResult.PASS;
+        }
+        if (!world.getBlockState(pos).getBlock().isReplaceable(world, pos)) {
+            pos = pos.offset(face);
+        }
+        ItemStack stack = player.getHeldItem(hand);
+        if (stack.isEmpty() || !player.canPlayerEdit(pos, face, stack)
+                || !world.mayPlace(ModBlocks.mjoellnir, pos, false, face, player)) {
+            return EnumActionResult.FAIL;
+        }
+        if (world.isRemote) {
+            return EnumActionResult.SUCCESS;
+        }
+        if (!MjoellnirHandler.canHold(player)) {
+            MjoellnirHandler.sendCannotHoldMessage(player);
+            return EnumActionResult.FAIL;
+        }
+        if (!MjoellnirHandler.placeHammer(world, pos, stack)) {
+            return EnumActionResult.FAIL;
+        }
+        SoundType sound = ModBlocks.mjoellnir.getSoundType(world.getBlockState(pos), world, pos, player);
+        world.playSound(null, pos, sound.getPlaceSound(), SoundCategory.BLOCKS,
+                (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
+        if (!player.capabilities.isCreativeMode) {
+            stack.shrink(1);
+        }
+        return EnumActionResult.SUCCESS;
     }
 
     @Override
@@ -113,10 +155,7 @@ public class ItemMjoellnir extends ItemSword {
 
     @Override
     public boolean onEntityItemUpdate(EntityItem entityItem) {
-        if (!entityItem.world.isRemote && MjoellnirHandler.convertFailedReturnDrop(entityItem)) {
-            return true;
-        }
-        return false;
+        return MjoellnirHandler.convertLandedDrop(entityItem);
     }
 
     private void strike(World world, double x, double y, double z) {

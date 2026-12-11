@@ -56,11 +56,11 @@ public class ItemMythicRing extends Item implements IBauble {
                 player.addPotionEffect(new PotionEffect(MobEffects.LUCK, 60, 0));
                 break;
             case CURSED_ANDWARI:
-                if (player instanceof EntityPlayer && ManaItemHandler.requestManaExactForTool(stack, (EntityPlayer) player, 500, true)) {
-                    player.addPotionEffect(new PotionEffect(MobEffects.POISON, 30, 0));
-                } else {
-                    player.addPotionEffect(new PotionEffect(MobEffects.POISON, 30, 0));
+                if (player instanceof EntityPlayer) {
+                    ManaItemHandler.requestMana(stack, (EntityPlayer) player, 500, true);
                 }
+                // The curse poisons independently of how much mana it could drain.
+                player.addPotionEffect(new PotionEffect(MobEffects.POISON, 30, 0));
                 break;
             case MANA:
             case AURA:

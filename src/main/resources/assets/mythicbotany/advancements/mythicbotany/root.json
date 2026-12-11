@@ -1,0 +1,13 @@
+{
+  "display": {
+    "icon": {"item": "mythicbotany:fimbultyr_tablet"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.root.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.root.description"},
+    "background": "mythicbotany:textures/blocks/alfsteel_block.png",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "terrasteel": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "botania:manaresource", "data": 4}]}}
+  }
+}

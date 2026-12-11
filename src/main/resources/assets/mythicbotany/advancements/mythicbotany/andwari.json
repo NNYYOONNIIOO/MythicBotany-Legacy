@@ -1,0 +1,11 @@
+{
+  "parent": "mythicbotany:mythicbotany/alfheim",
+  "display": {
+    "icon": {"item": "mythicbotany:andwari_ring"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.andwari.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.andwari.description"}
+  },
+  "criteria": {
+    "ring": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:andwari_ring"}]}}
+  }
+}

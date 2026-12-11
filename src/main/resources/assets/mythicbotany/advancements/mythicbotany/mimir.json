@@ -1,0 +1,11 @@
+{
+  "parent": "mythicbotany:mythicbotany/root",
+  "display": {
+    "icon": {"item": "mythicbotany:gjallar_horn_full"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.mimir.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.mimir.description"}
+  },
+  "criteria": {
+    "drink": {"trigger": "minecraft:consume_item", "conditions": {"item": {"item": "mythicbotany:gjallar_horn_full"}}}
+  }
+}

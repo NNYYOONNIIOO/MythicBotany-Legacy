@@ -1,7 +1,8 @@
 package mythicbotany.entity;
 
 import net.minecraft.entity.monster.EntityMob;
-import net.minecraft.entity.MoverType;
+import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.passive.IAnimals;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIAttackMelee;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
@@ -12,10 +13,9 @@ import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.entity.monster.EntityEndermite;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
-public class EntityAlfPixie extends EntityMob {
+public class EntityAlfPixie extends EntityMob implements IAnimals {
     private double targetX;
     private double targetY;
     private double targetZ;
@@ -25,7 +25,6 @@ public class EntityAlfPixie extends EntityMob {
         super(world);
         setSize(0.55F, 0.75F);
         setNoGravity(true);
-        enablePersistence();
         experienceValue = 3;
     }
 
@@ -86,12 +85,37 @@ public class EntityAlfPixie extends EntityMob {
         motionZ = motionZ * 0.90D + dz / distance * 0.035D;
     }
 
-    public void travel(Vec3d travelVector) {
-        move(MoverType.SELF, motionX, motionY, motionZ);
-        updateFlightRotation();
+    @Override
+    public void travel(float strafe, float vertical, float forward) {
+        if (isServerWorld()) {
+            move(net.minecraft.entity.MoverType.SELF, motionX, motionY, motionZ);
+        }
         motionX *= 0.91D;
         motionY *= 0.91D;
         motionZ *= 0.91D;
+    }
+
+    @Override
+    public boolean isCreatureType(EnumCreatureType type, boolean forSpawnCount) {
+        return type == EnumCreatureType.CREATURE || super.isCreatureType(type, forSpawnCount);
+    }
+
+    @Override
+    public boolean getCanSpawnHere() {
+        return world.provider.getDimension() == mythicbotany.dimension.ModDimensions.ALFHEIM_DIMENSION_ID
+                && world.getBlockState(new net.minecraft.util.math.BlockPos(this).down()).canEntitySpawn(this)
+                && isNotColliding();
+    }
+
+    @Override
+    protected void dropFewItems(boolean wasRecentlyHit, int lootingModifier) {
+        super.dropFewItems(wasRecentlyHit, lootingModifier);
+        int looting = wasRecentlyHit ? Math.min(2, Math.max(0, lootingModifier)) : 0;
+        int count = rand.nextInt(2) + rand.nextInt(looting + 1);
+        for (int i = 0; i < count; i++) {
+            entityDropItem(new net.minecraft.item.ItemStack(
+                    vazkii.botania.common.item.ModItems.manaResource, 1, 8), 0.0F);
+        }
     }
 
     /** Keep the rendered body aligned with the direction the pixie is flying. */
@@ -117,6 +141,6 @@ public class EntityAlfPixie extends EntityMob {
 
     @Override
     protected boolean canDespawn() {
-        return false;
+        return true;
     }
 }

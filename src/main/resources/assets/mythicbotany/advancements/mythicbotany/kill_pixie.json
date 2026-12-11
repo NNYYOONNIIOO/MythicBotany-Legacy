@@ -1,0 +1,11 @@
+{
+  "parent": "mythicbotany:mythicbotany/mjoellnir",
+  "display": {
+    "icon": {"item": "mythicbotany:alf_pixie_spawn_egg"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.kill_pixie.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.kill_pixie.description"}
+  },
+  "criteria": {
+    "mjoellnir": {"trigger": "minecraft:impossible"}
+  }
+}

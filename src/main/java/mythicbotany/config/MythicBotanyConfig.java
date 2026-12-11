@@ -88,7 +88,7 @@ public final class MythicBotanyConfig {
                     "alfsteelTemplateDropEntities",
                     Configuration.CATEGORY_GENERAL,
                     DEFAULT_ALFSTEEL_TEMPLATE_DROP_ENTITIES,
-                    "Entity registry names that can drop an Alfsteel Template when killed with an Alfsteel Sword.");
+                    "Entity registry names that can drop an Alfsteel Template when killed with a Botania Elementium Sword.");
             alfsteelTemplateDropChance = configuration.getFloat(
                     "alfsteelTemplateDropChance",
                     Configuration.CATEGORY_GENERAL,

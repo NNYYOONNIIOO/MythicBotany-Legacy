@@ -8,7 +8,6 @@ import java.util.Set;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 
-import baubles.api.BaublesApi;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLeaves;
 import net.minecraft.block.BlockLog;
@@ -38,7 +37,6 @@ import net.minecraftforge.common.ForgeHooks;
 import vazkii.botania.api.item.ISequentialBreaker;
 import vazkii.botania.common.core.helper.ItemNBTHelper;
 import vazkii.botania.common.item.ItemTemperanceStone;
-import vazkii.botania.common.item.ModItems;
 import vazkii.botania.common.item.equipment.tool.ToolCommons;
 
 import mythicbotany.MythicBotany;
@@ -193,16 +191,16 @@ public class ItemAlfsteelAxe extends ItemAxe implements ISequentialBreaker {
     }
 
     private static void breakLokiCursors(ItemStack stack, EntityPlayer player, BlockPos origin) {
-        int slot = BaublesApi.isBaubleEquipped(player, ModItems.lokiRing);
-        if (slot < 0) return;
-        ItemStack loki = BaublesApi.getBaublesHandler(player).getStackInSlot(slot);
+        ItemStack loki = LokiRingHooks.findActiveRing(player);
+        if (loki.isEmpty()) return;
         NBTTagCompound list = ItemNBTHelper.getCompound(loki, LOKI_CURSOR_LIST, false);
         int count = list.getInteger(LOKI_CURSOR_COUNT);
         for (int i = 0; i < count && !stack.isEmpty(); i++) {
             NBTTagCompound cursor = list.getCompoundTag(LOKI_CURSOR_PREFIX + i);
             BlockPos target = origin.add(cursor.getInteger(LOKI_X_OFFSET), cursor.getInteger(LOKI_Y_OFFSET),
                     cursor.getInteger(LOKI_Z_OFFSET));
-            if (!target.equals(origin) && isTreeBlock(player.world.getBlockState(target))) {
+            if (!target.equals(origin) && player.world.isBlockLoaded(target)
+                    && isTreeBlock(player.world.getBlockState(target))) {
                 removeAndDamage(stack, player, target);
             }
         }

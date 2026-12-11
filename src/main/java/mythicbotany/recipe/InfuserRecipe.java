@@ -279,6 +279,70 @@ public final class InfuserRecipe {
         return Collections.unmodifiableList(RECIPES);
     }
 
+    public static synchronized int removeByOutput(ItemStack output) {
+        loadResources();
+        if (output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.matches(output, recipe.output, false));
+    }
+
+    public static synchronized int removeByInput(ItemStack input) {
+        loadResources();
+        if (input == null || input.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> recipe.inputs.stream()
+                .anyMatch(candidate -> RecipeStackMatcher.matches(input, candidate, false)));
+    }
+
+    public static synchronized int removeByInputs(List<ItemStack> inputs) {
+        loadResources();
+        if (inputs == null || inputs.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.sameStackMultiset(
+                inputs, recipe.inputs, true));
+    }
+
+    public static synchronized int removeByInputsAndOutput(List<ItemStack> inputs, ItemStack output) {
+        loadResources();
+        if (inputs == null || inputs.isEmpty() || output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.sameStackMultiset(
+                inputs, recipe.inputs, true)
+                && RecipeStackMatcher.matches(output, recipe.output, false));
+    }
+
+    public static synchronized int removeByInputAndOutput(ItemStack input, ItemStack output) {
+        loadResources();
+        if (input == null || input.isEmpty() || output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> recipe.inputs.stream()
+                .anyMatch(candidate -> RecipeStackMatcher.matches(input, candidate, false))
+                && RecipeStackMatcher.matches(output, recipe.output, false));
+    }
+
+    public static synchronized int removeAllRecipes() {
+        loadResources();
+        int count = RECIPES.size();
+        RECIPES.clear();
+        return count;
+    }
+
+    private static int removeMatching(java.util.function.Predicate<InfuserRecipe> predicate) {
+        int removed = 0;
+        for (int i = RECIPES.size() - 1; i >= 0; i--) {
+            if (predicate.test(RECIPES.get(i))) {
+                RECIPES.remove(i);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
     /** Recipes shipped by MythicBotany itself; CraftTweaker additions are excluded. */
     public static List<InfuserRecipe> getDefaultRecipes() {
         loadResources();

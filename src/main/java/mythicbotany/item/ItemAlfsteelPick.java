@@ -7,7 +7,6 @@ import java.util.UUID;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 
-import baubles.api.BaublesApi;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -127,12 +126,6 @@ public class ItemAlfsteelPick extends ItemPickaxe implements IManaItem, ISequent
     }
 
     @Override
-    public float getDestroySpeed(ItemStack stack, IBlockState state) {
-        return !isEnabled(stack) || getMana_(stack) >= MANA_PER_BLOCK
-                ? super.getDestroySpeed(stack, state) : 0.0F;
-    }
-
-    @Override
     public boolean onBlockDestroyed(ItemStack stack, World worldIn, IBlockState state,
                                     BlockPos pos, EntityLivingBase entityLiving) {
         if (worldIn.isRemote || entityLiving instanceof EntityPlayer
@@ -146,27 +139,27 @@ public class ItemAlfsteelPick extends ItemPickaxe implements IManaItem, ISequent
     @Override
     public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
-        if (getLevel(stack) > 0) {
-            toggleEnabled(world, player, stack);
-            return new ActionResult<>(EnumActionResult.SUCCESS, stack);
-        }
-        return new ActionResult<>(EnumActionResult.PASS, stack);
+        return new ActionResult<>(toggleEnabled(world, player, stack), stack);
     }
 
     @Override
     public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand,
                                       EnumFacing side, float hitX, float hitY, float hitZ) {
         if (!player.isSneaking()) return EnumActionResult.PASS;
-        toggleEnabled(world, player, player.getHeldItem(hand));
-        return EnumActionResult.SUCCESS;
+        return toggleEnabled(world, player, player.getHeldItem(hand));
     }
 
-    private static void toggleEnabled(World world, EntityPlayer player, ItemStack stack) {
-        setEnabled(stack, !isEnabled(stack));
+    private static EnumActionResult toggleEnabled(World world, EntityPlayer player, ItemStack stack) {
+        boolean enabled = ItemNBTHelper.getBoolean(stack, TAG_ENABLED, false);
+        if (!enabled && getLevel(stack) == 0) {
+            return EnumActionResult.PASS;
+        }
+        setEnabled(stack, !enabled);
         if (!world.isRemote) {
             world.playSound(null, player.posX, player.posY, player.posZ,
                     ModSounds.terraPickMode, SoundCategory.PLAYERS, 0.5F, 0.4F);
         }
+        return EnumActionResult.SUCCESS;
     }
 
     @Override
@@ -210,20 +203,21 @@ public class ItemAlfsteelPick extends ItemPickaxe implements IManaItem, ISequent
                 doY ? rangeY * 2 - 1 : rangeDepth * -side.getYOffset(),
                 doZ ? range : rangeDepth * -side.getZOffset());
         for (BlockPos target : BlockPos.getAllInBox(begin, end)) {
-            if (target.equals(pos) || getMana_(stack) < MANA_PER_BLOCK) continue;
+            if (!isEnabled(stack) || !player.capabilities.isCreativeMode
+                    && getMana_(stack) < LEVELS[1] + MANA_PER_BLOCK) break;
+            if (target.equals(pos)) continue;
             removeExtraBlock(player, stack, target, null);
         }
     }
 
     private void breakLokiCursors(EntityPlayer player, ItemStack stack, BlockPos origin) {
         if (player.world.isRemote) return;
-        int slot = BaublesApi.isBaubleEquipped(player, vazkii.botania.common.item.ModItems.lokiRing);
-        if (slot < 0) return;
-        ItemStack loki = BaublesApi.getBaublesHandler(player).getStackInSlot(slot);
+        ItemStack loki = LokiRingHooks.findActiveRing(player);
+        if (loki.isEmpty()) return;
         IBlockState originState = player.world.getBlockState(origin);
         NBTTagCompound list = ItemNBTHelper.getCompound(loki, LOKI_CURSOR_LIST, false);
         int count = list.getInteger(LOKI_CURSOR_COUNT);
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < count && !stack.isEmpty(); i++) {
             NBTTagCompound cursor = list.getCompoundTag(LOKI_CURSOR_PREFIX + i);
             BlockPos target = origin.add(cursor.getInteger(LOKI_X_OFFSET),
                     cursor.getInteger(LOKI_Y_OFFSET), cursor.getInteger(LOKI_Z_OFFSET));
@@ -265,20 +259,12 @@ public class ItemAlfsteelPick extends ItemPickaxe implements IManaItem, ISequent
 
     private void consumeMiningCost(ItemStack stack, EntityLivingBase entity) {
         if (isEnabled(stack)) {
-            if (getMana_(stack) >= MANA_PER_BLOCK) {
-                addMana(stack, -MANA_PER_BLOCK);
-            } else {
-                stack.damageItem(1, entity);
-            }
-        } else if (entity instanceof EntityPlayer && !hasLokiRing((EntityPlayer) entity)) {
+            addMana(stack, -MANA_PER_BLOCK);
+        } else if (entity instanceof EntityPlayer && LokiRingHooks.findActiveRing((EntityPlayer) entity).isEmpty()) {
             ToolCommons.damageItem(stack, 1, entity, MANA_PER_BLOCK);
         } else {
             stack.damageItem(1, entity);
         }
-    }
-
-    private static boolean hasLokiRing(EntityPlayer player) {
-        return BaublesApi.isBaubleEquipped(player, vazkii.botania.common.item.ModItems.lokiRing) >= 0;
     }
 
     public static int getMana_(ItemStack stack) {
@@ -293,9 +279,18 @@ public class ItemAlfsteelPick extends ItemPickaxe implements IManaItem, ISequent
 
     public static void setMana(ItemStack stack, int mana) {
         ItemNBTHelper.setInt(stack, TAG_MANA, Math.max(0, Math.min(MAX_MANA, mana)));
+        disableIfExhausted(stack);
     }
 
-    public static boolean isEnabled(ItemStack stack) { return ItemNBTHelper.getBoolean(stack, TAG_ENABLED, false); }
+    public static boolean isEnabled(ItemStack stack) {
+        return getLevel(stack) > 0 && ItemNBTHelper.getBoolean(stack, TAG_ENABLED, false);
+    }
+
+    private static void disableIfExhausted(ItemStack stack) {
+        if (getLevel(stack) == 0 && ItemNBTHelper.getBoolean(stack, TAG_ENABLED, false)) {
+            setEnabled(stack, false);
+        }
+    }
     public static void setEnabled(ItemStack stack, boolean enabled) {
         ItemNBTHelper.setBoolean(stack, TAG_ENABLED, enabled && getLevel(stack) > 0);
     }
@@ -338,6 +333,7 @@ public class ItemAlfsteelPick extends ItemPickaxe implements IManaItem, ISequent
     public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
         super.onUpdate(stack, world, entity, slot, selected);
         if (!world.isRemote && entity instanceof EntityPlayer) {
+            disableIfExhausted(stack);
             AlfsteelRepairHelper.repair(stack, (EntityPlayer) entity, world.getTotalWorldTime());
         }
     }

@@ -24,7 +24,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
-/** Adds the configurable Alfsteel Template drop for Alfsteel Sword kills. */
+/** Adds the configurable Alfsteel Template drop for Botania Elementium Sword kills. */
 public final class AlfsteelTemplateDropHandler {
     private static final String TAG_LAST_ALFSTEEL_HIT = "mythicbotanyLastAlfsteelHit";
     private static final String TAG_ALFSTEEL_ATTACKER_ID = "mythicbotanyAlfsteelAttackerId";
@@ -156,8 +156,7 @@ public final class AlfsteelTemplateDropHandler {
         }
 
         EntityPlayer player = getKillingPlayer(source);
-        return (player != null && holdsAlfsteelSword(player))
-                || target.getEntityData().getBoolean(TAG_LAST_ALFSTEEL_HIT);
+        return player != null && holdsAlfsteelSword(player);
     }
 
     private static boolean rollDrop(EntityLivingBase target) {

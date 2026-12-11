@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mythicbotany.MythicBotany;
+import mythicbotany.recipe.RecipeStackMatcher;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.nbt.JsonToNBT;
@@ -277,6 +278,119 @@ public final class RuneRitualRegistry {
         if (recipe != null) {
             RECIPES.add(recipe);
         }
+    }
+
+    public static synchronized int removeByOutput(ItemStack output) {
+        loadResources();
+        if (output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> containsOutput(recipe, output));
+    }
+
+    public static synchronized int removeByCenter(ItemStack center) {
+        loadResources();
+        if (center == null || center.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.matches(
+                center, recipe.getCenter(), false));
+    }
+
+    public static synchronized int removeByInput(ItemStack input) {
+        loadResources();
+        if (input == null || input.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> hasMatchingItemInput(recipe, input));
+    }
+
+    public static synchronized int removeByEntityInput(String entityInput) {
+        loadResources();
+        if (entityInput == null || entityInput.trim().isEmpty()) {
+            return 0;
+        }
+        String selector = entityInput.trim();
+        return removeMatching(recipe -> recipe.getSpecialInputs().contains(selector));
+    }
+
+    public static synchronized int removeByCenterAndOutput(ItemStack center, ItemStack output) {
+        loadResources();
+        if (center == null || center.isEmpty() || output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.matches(
+                center, recipe.getCenter(), false) && containsOutput(recipe, output));
+    }
+
+    public static synchronized int removeByInputsAndOutput(ItemStack center,
+            List<RuneRitualRecipe.InputRequirement> inputs, List<String> entityInputs,
+            ItemStack output) {
+        loadResources();
+        if (center == null || center.isEmpty() || output == null || output.isEmpty()) {
+            return 0;
+        }
+        List<RuneRitualRecipe.InputRequirement> expectedInputs = inputs == null
+                ? Collections.<RuneRitualRecipe.InputRequirement>emptyList() : inputs;
+        List<String> expectedEntities = entityInputs == null
+                ? Collections.<String>emptyList() : entityInputs;
+        return removeMatching(recipe -> RecipeStackMatcher.matches(
+                center, recipe.getCenter(), false)
+                && containsOutput(recipe, output)
+                && sameRequirements(expectedInputs, recipe.getInputs())
+                && sameStrings(expectedEntities, recipe.getSpecialInputs()));
+    }
+
+    public static synchronized int removeAllRecipes() {
+        loadResources();
+        int count = RECIPES.size();
+        RECIPES.clear();
+        return count;
+    }
+
+    private static boolean containsOutput(RuneRitualRecipe recipe, ItemStack selector) {
+        for (ItemStack output : recipe.getOutputs()) {
+            if (RecipeStackMatcher.matches(selector, output, false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasMatchingItemInput(RuneRitualRecipe recipe, ItemStack selector) {
+        if (RecipeStackMatcher.matches(selector, recipe.getCenter(), false)) {
+            return true;
+        }
+        for (RuneRitualRecipe.InputRequirement requirement : recipe.getInputs()) {
+            for (ItemStack input : requirement.getAlternatives()) {
+                if (RecipeStackMatcher.matches(selector, input, false)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean sameRequirements(List<RuneRitualRecipe.InputRequirement> selectors,
+                                             List<RuneRitualRecipe.InputRequirement> candidates) {
+        return RecipeStackMatcher.sameMultiset(selectors, candidates, (selector, candidate) ->
+                RecipeStackMatcher.sameStackMultiset(
+                        selector.getAlternatives(), candidate.getAlternatives(), true));
+    }
+
+    private static boolean sameStrings(List<String> selectors, List<String> candidates) {
+        return RecipeStackMatcher.sameMultiset(selectors, candidates, String::equals);
+    }
+
+    private static int removeMatching(java.util.function.Predicate<RuneRitualRecipe> predicate) {
+        int removed = 0;
+        for (int i = RECIPES.size() - 1; i >= 0; i--) {
+            if (predicate.test(RECIPES.get(i))) {
+                RECIPES.remove(i);
+                removed++;
+            }
+        }
+        return removed;
     }
 
     private static void registerDefault(RuneRitualRecipe recipe) {

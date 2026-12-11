@@ -1,0 +1,11 @@
+{
+  "parent": "mythicbotany:mythicbotany/mimir",
+  "display": {
+    "icon": {"item": "mythicbotany:mjoellnir"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.mjoellnir.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.mjoellnir.description"}
+  },
+  "criteria": {
+    "craft": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"item": "mythicbotany:mjoellnir"}]}}
+  }
+}

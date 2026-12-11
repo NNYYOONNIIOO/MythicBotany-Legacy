@@ -30,6 +30,14 @@ public abstract class TileSpreaderMixin {
     @Unique
     private BlockPos mythicbotany$forcedReceiver;
 
+    @Inject(method = "bindTo", at = @At("HEAD"), remap = false)
+    private void mythicbotany$clearBeforeRebinding(EntityPlayer player, ItemStack wand,
+                                                  BlockPos target, EnumFacing side,
+                                                  CallbackInfoReturnable<Boolean> cir) {
+        // Botania traces the new receiver inside bindTo, before the tail injection.
+        mythicbotany$forcedReceiver = null;
+    }
+
     @Inject(method = "bindTo", at = @At("TAIL"), remap = false)
     private void mythicbotany$bindPylon(EntityPlayer player, ItemStack wand,
                                          BlockPos target, EnumFacing side,
@@ -68,6 +76,12 @@ public abstract class TileSpreaderMixin {
             return;
         }
 
+        if (!self.getWorld().isBlockLoaded(mythicbotany$forcedReceiver)) {
+            if (receiver instanceof TileAlfsteelPylon) {
+                receiver = null;
+            }
+            return;
+        }
         TileEntity tile = self.getWorld().getTileEntity(mythicbotany$forcedReceiver);
         if (tile instanceof TileAlfsteelPylon) {
             receiver = (IManaReceiver) tile;
@@ -98,6 +112,11 @@ public abstract class TileSpreaderMixin {
                     compound.getInteger(MYTHICBOTANY_PYLON_X),
                     compound.getInteger(MYTHICBOTANY_PYLON_Y),
                     compound.getInteger(MYTHICBOTANY_PYLON_Z));
+        } else {
+            mythicbotany$forcedReceiver = null;
+            if (receiver instanceof TileAlfsteelPylon) {
+                receiver = null;
+            }
         }
     }
 

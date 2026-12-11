@@ -1,6 +1,7 @@
 package mythicbotany.rune;
 
 import mythicbotany.registry.ModBlocks;
+import mythicbotany.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
@@ -47,8 +48,10 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
     private final List<ItemStack> consumedInputs = new ArrayList<>();
     private int progress;
     private int rotation;
-    /** 1 is the normal world spacing; 2 also accepts the compact one-block-gap-free layout. */
-    private int runeCoordinateScale = 1;
+    private static final int FULL_LAYOUT = 1;
+    private static final int LEGACY_COMPACT_LAYOUT = 2;
+    private static final int ROUNDED_COMPACT_LAYOUT = 3;
+    private int runeLayout = FULL_LAYOUT;
     private String lastStatusKey = "message.mythicbotany.waiting_matching_runes";
 
     private static final class InputSelection {
@@ -84,7 +87,7 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         activeRecipe = null;
         progress = 0;
         rotation = 0;
-        runeCoordinateScale = 1;
+        runeLayout = FULL_LAYOUT;
         sync();
         return result;
     }
@@ -159,11 +162,20 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         if (world == null || world.isRemote || activeRecipe == null) {
             return;
         }
-        if (!patternMatches(activeRecipe, rotation, runeCoordinateScale)) {
+        if (!patternMatches(activeRecipe, rotation, runeLayout)) {
             cancelActive(true);
             lastStatusKey = "message.mythicbotany.ritual_wrong_shape";
             sync();
             return;
+        }
+        for (RuneRitualRecipe.RunePosition rune : activeRecipe.getRunes()) {
+            BlockPos runePos = getRunePos(rune, rotation, runeLayout);
+            if (!world.isBlockLoaded(runePos)
+                    || world.getBlockState(runePos).getBlock() != ModBlocks.runeHolder
+                    || !(world.getTileEntity(runePos) instanceof TileRuneHolder)) {
+                cancelActive(true);
+                return;
+            }
         }
         progress++;
         if (progress >= activeRecipe.getTicks()) {
@@ -173,8 +185,8 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         // The HUD progress pie is rendered on the client. A plain markDirty()
         // does not send the changing progress to clients, so the client kept
         // rendering a zero-progress (unfilled) output icon.
-        if (world.getTotalWorldTime() % 2L == 0L) {
-            world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
+        if (world.getTotalWorldTime() % 5L == 0L || progress >= activeRecipe.getTicks()) {
+            sync();
         }
     }
 
@@ -203,52 +215,47 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         }
 
         boolean foundCenterRecipe = false;
+        boolean foundMatchingShape = false;
+        boolean lackedMana = false;
         for (RuneRitualRecipe recipe : RuneRitualRegistry.getRecipes()) {
             if (!recipe.matchesCenter(center)) {
                 continue;
             }
             foundCenterRecipe = true;
             int candidateTransform = -1;
-            int candidateScale = -1;
-            for (int candidate = 0; candidate < 8; candidate++) {
-                if (patternMatches(recipe, candidate, 1)) {
-                    candidateTransform = candidate;
-                    candidateScale = 1;
-                    break;
-                }
-            }
-            if (candidateTransform < 0) {
+            int candidateLayout = FULL_LAYOUT;
+            int lastLayout = isKvasirBloodRecipe(recipe)
+                    ? ROUNDED_COMPACT_LAYOUT : LEGACY_COMPACT_LAYOUT;
+            for (int layout = FULL_LAYOUT; layout <= lastLayout && candidateTransform < 0; layout++) {
                 for (int candidate = 0; candidate < 8; candidate++) {
-                    if (patternMatches(recipe, candidate, 2)) {
+                    if (patternMatches(recipe, candidate, layout)) {
                         candidateTransform = candidate;
-                        candidateScale = 2;
+                        candidateLayout = layout;
                         break;
                     }
                 }
             }
             if (candidateTransform < 0) {
-                lastStatusKey = "message.mythicbotany.ritual_wrong_shape";
                 continue;
             }
+            foundMatchingShape = true;
 
             InputSelection selection = findInputs(recipe);
             if (selection == null || !hasSpecialInputs(recipe.getSpecialInputs())) {
-                lastStatusKey = "message.mythicbotany.ritual_wrong_items";
-                return -1;
+                continue;
             }
-            boolean hasMana = player != null
-                    ? consumePlayerMana(player, recipe.getMana())
+            boolean hasMana = player != null ? consumePlayerMana(player, recipe.getMana())
                     : availableMana >= recipe.getMana();
             if (!hasMana) {
-                lastStatusKey = "message.mythicbotany.ritual_less_mana";
-                return -1;
+                lackedMana = true;
+                continue;
             }
 
             consumeInputs(selection);
             consumeSpecialInputs(recipe.getSpecialInputs());
             activeRecipe = recipe;
             rotation = candidateTransform;
-            runeCoordinateScale = candidateScale;
+            runeLayout = candidateLayout;
             progress = 0;
             lastStatusKey = "message.mythicbotany.ritual_running";
             markDirty();
@@ -256,10 +263,15 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
             world.playSound(null, pos, ModSounds.runeAltarStart, SoundCategory.BLOCKS, 1.0F, 1.0F);
             return recipe.getMana();
         }
-        if (!foundCenterRecipe) {
-            lastStatusKey = "message.mythicbotany.ritual_wrong_items";
-        }
+        lastStatusKey = lackedMana ? "message.mythicbotany.ritual_less_mana"
+                : foundMatchingShape || !foundCenterRecipe ? "message.mythicbotany.ritual_wrong_items"
+                : "message.mythicbotany.ritual_wrong_shape";
         return -1;
+    }
+
+    private boolean isKvasirBloodRecipe(RuneRitualRecipe recipe) {
+        List<ItemStack> outputs = recipe.getOutputs();
+        return !outputs.isEmpty() && outputs.get(0).getItem() == ModItems.kvasirBlood;
     }
 
     private InputSelection findInputs(RuneRitualRecipe recipe) {
@@ -491,10 +503,10 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
                 && ((IManaItem) source.getItem()).getMana(source) > 0;
     }
 
-    private boolean patternMatches(RuneRitualRecipe recipe, int transform, int coordinateScale) {
+    private boolean patternMatches(RuneRitualRecipe recipe, int transform, int layout) {
         for (RuneRitualRecipe.RunePosition rune : recipe.getRunes()) {
-            BlockPos runePos = getRunePos(rune, transform, coordinateScale);
-            if (world.getBlockState(runePos).getBlock() != ModBlocks.runeHolder) {
+            BlockPos runePos = getRunePos(rune, transform, layout);
+            if (!world.isBlockLoaded(runePos) || world.getBlockState(runePos).getBlock() != ModBlocks.runeHolder) {
                 return false;
             }
             TileEntity tile = world.getTileEntity(runePos);
@@ -506,12 +518,16 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         return true;
     }
 
-    private BlockPos getRunePos(RuneRitualRecipe.RunePosition rune, int transform, int coordinateScale) {
+    private BlockPos getRunePos(RuneRitualRecipe.RunePosition rune, int transform, int layout) {
         int x = rune.getX(transform);
         int z = rune.getZ(transform);
-        if (coordinateScale > 1) {
-            x /= coordinateScale;
-            z /= coordinateScale;
+        if (layout == LEGACY_COMPACT_LAYOUT) {
+            x /= 2;
+            z /= 2;
+        } else if (layout == ROUNDED_COMPACT_LAYOUT) {
+            // Round away from zero so e.g. Kvasir's (-3, ±1) stay on opposite sides.
+            x = x / 2 + x % 2;
+            z = z / 2 + z % 2;
         }
         return pos.add(x, 0, z);
     }
@@ -525,7 +541,7 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
             drop(results.get(i));
         }
         for (RuneRitualRecipe.RunePosition rune : recipe.getRunes()) {
-            BlockPos runePos = getRunePos(rune, rotation, runeCoordinateScale);
+            BlockPos runePos = getRunePos(rune, rotation, runeLayout);
             TileEntity tile = world.getTileEntity(runePos);
             if (tile instanceof TileRuneHolder) {
                 ItemStack runeStack = ((TileRuneHolder) tile).takeRune();
@@ -537,10 +553,10 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         activeRecipe = null;
         progress = 0;
         rotation = 0;
-        runeCoordinateScale = 1;
+        runeLayout = FULL_LAYOUT;
         consumedInputs.clear();
         lastStatusKey = "message.mythicbotany.ritual_complete";
-        world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
+        sync();
     }
 
     private void cancelActive(boolean restoreInputs) {
@@ -553,7 +569,7 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         activeRecipe = null;
         progress = 0;
         rotation = 0;
-        runeCoordinateScale = 1;
+        runeLayout = FULL_LAYOUT;
         markDirty();
         sync();
     }
@@ -573,7 +589,7 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         activeRecipe = null;
         progress = 0;
         rotation = 0;
-        runeCoordinateScale = 1;
+        runeLayout = FULL_LAYOUT;
         sync();
     }
 
@@ -625,7 +641,7 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         compound.setTag("ConsumedInputs", consumed);
         compound.setInteger("Progress", progress);
         compound.setInteger("Rotation", rotation);
-        compound.setInteger("RuneCoordinateScale", runeCoordinateScale);
+        compound.setInteger("RuneCoordinateScale", runeLayout);
         compound.setInteger("Recipe", RuneRitualRegistry.indexOf(activeRecipe));
         compound.setString("Status", lastStatusKey);
         return compound;
@@ -643,8 +659,8 @@ public class TileCentralRuneHolder extends TileEntity implements ITickable {
         }
         progress = Math.max(0, compound.getInteger("Progress"));
         rotation = compound.getInteger("Rotation") & 7;
-        runeCoordinateScale = compound.hasKey("RuneCoordinateScale")
-                ? Math.max(1, Math.min(2, compound.getInteger("RuneCoordinateScale"))) : 1;
+        runeLayout = Math.max(FULL_LAYOUT,
+                Math.min(ROUNDED_COMPACT_LAYOUT, compound.getInteger("RuneCoordinateScale")));
         int recipeIndex = compound.hasKey("Recipe") ? compound.getInteger("Recipe") : -1;
         activeRecipe = RuneRitualRegistry.getRecipe(recipeIndex);
         lastStatusKey = compound.hasKey("Status") ? compound.getString("Status")

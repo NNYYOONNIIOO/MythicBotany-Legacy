@@ -28,6 +28,9 @@ public final class NetworkHandler {
         if (world == null || world.isRemote) {
             return;
         }
+        if (!complete && world.getTotalWorldTime() % 5L != 0L) {
+            return;
+        }
         CHANNEL.sendToAllAround(new PacketInfuserEffect(pos, mana, requirement, complete),
                 new NetworkRegistry.TargetPoint(world.provider.getDimension(),
                         pos.getX(), pos.getY(), pos.getZ(), 64.0D));

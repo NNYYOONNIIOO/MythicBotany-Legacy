@@ -9,6 +9,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.init.Enchantments;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.item.EnumDyeColor;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemSword;
@@ -16,6 +18,7 @@ import net.minecraft.item.ItemTool;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.WorldServer;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -48,18 +51,24 @@ public class TileAlfsteelPylon extends ManaTileEntity implements IManaPool, ISpa
 
     @Override
     public void invalidate() {
-        ManaNetworkEvent.removePool(this);
+        removeFromManaNetwork();
         super.invalidate();
     }
 
     @Override
     public void onChunkUnload() {
-        ManaNetworkEvent.removePool(this);
+        removeFromManaNetwork();
         super.onChunkUnload();
     }
 
+    private void removeFromManaNetwork() {
+        if (world != null && !world.isRemote) {
+            ManaNetworkEvent.removePool(this);
+        }
+    }
+
     private void registerToManaNetwork() {
-        if (world != null && !isInvalid()
+        if (world != null && !world.isRemote && !isInvalid()
                 && !ManaNetworkHandler.instance.isPoolIn(this)) {
             ManaNetworkEvent.addPool(this);
         }
@@ -165,13 +174,10 @@ public class TileAlfsteelPylon extends ManaTileEntity implements IManaPool, ISpa
 
     @Override
     public void update() {
-        if (world == null) {
+        if (world == null || world.isRemote) {
             return;
         }
         registerToManaNetwork();
-        if (world.isRemote) {
-            return;
-        }
         repairTopItem();
     }
 
@@ -184,6 +190,7 @@ public class TileAlfsteelPylon extends ManaTileEntity implements IManaPool, ISpa
                 pos.getX() + 1.0D, pos.getY() + 2.0D, pos.getZ() + 1.0D);
         List<EntityItem> items = world.getEntitiesWithinAABB(EntityItem.class, box);
         boolean repaired = false;
+        boolean repairedMendingItem = false;
         for (EntityItem entity : items) {
             ItemStack stack = entity.getItem();
             int manaCost = getRepairManaPerPoint(stack);
@@ -196,6 +203,7 @@ public class TileAlfsteelPylon extends ManaTileEntity implements IManaPool, ISpa
                 continue;
             }
             stack.setItemDamage(damage - repairPoints);
+            repairedMendingItem |= isMendingRepairable(stack);
             entity.setItem(stack);
             mana -= repairPoints * manaCost;
             repaired = true;
@@ -206,6 +214,15 @@ public class TileAlfsteelPylon extends ManaTileEntity implements IManaPool, ISpa
         if (repaired) {
             markDirty();
             VanillaPacketDispatcher.dispatchTEToNearbyPlayers(this);
+        }
+        if (repairedMendingItem) {
+            Advancement advancement = ((WorldServer) world).getMinecraftServer().getAdvancementManager().getAdvancement(
+                    new ResourceLocation("mythicbotany", "mythicbotany/mending_repair"));
+            if (advancement != null) {
+                for (EntityPlayerMP player : world.getEntitiesWithinAABB(EntityPlayerMP.class, box.grow(8.0D))) {
+                    player.getAdvancements().grantCriterion(advancement, "repair");
+                }
+            }
         }
     }
 

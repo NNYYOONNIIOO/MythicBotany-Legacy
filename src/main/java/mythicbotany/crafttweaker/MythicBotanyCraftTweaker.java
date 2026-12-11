@@ -40,6 +40,27 @@ public final class MythicBotanyCraftTweaker {
         YggdrasilBranchRecipe.register(in, out, mana);
     }
 
+    @ZenMethod
+    public static int removeYggdrasilBranchRecipesByOutput(IItemStack output) {
+        return YggdrasilBranchRecipe.removeByOutput(stack(output));
+    }
+
+    @ZenMethod
+    public static int removeYggdrasilBranchRecipesByInput(IItemStack input) {
+        return YggdrasilBranchRecipe.removeByInput(stack(input));
+    }
+
+    @ZenMethod
+    public static int removeYggdrasilBranchRecipeByInputAndOutput(IItemStack input,
+                                                                    IItemStack output) {
+        return YggdrasilBranchRecipe.removeByInputAndOutput(stack(input), stack(output));
+    }
+
+    @ZenMethod
+    public static int removeAllYggdrasilBranchRecipes() {
+        return YggdrasilBranchRecipe.removeAllRecipes();
+    }
+
     /** One to sixteen item inputs, one output and mana for the mana infuser. */
     @ZenMethod
     public static void addManaInfuserRecipe(IItemStack[] inputs, IItemStack output, int mana) {
@@ -62,6 +83,47 @@ public final class MythicBotanyCraftTweaker {
             return;
         }
         InfuserRecipe.register(stacks, result, mana);
+    }
+
+    @ZenMethod
+    public static int removeManaInfuserRecipesByOutput(IItemStack output) {
+        return InfuserRecipe.removeByOutput(stack(output));
+    }
+
+    @ZenMethod
+    public static int removeManaInfuserRecipesByInput(IItemStack input) {
+        return InfuserRecipe.removeByInput(stack(input));
+    }
+
+    @ZenMethod
+    public static int removeManaInfuserRecipesByInputAndOutput(IItemStack input,
+                                                                IItemStack output) {
+        return InfuserRecipe.removeByInputAndOutput(stack(input), stack(output));
+    }
+
+    @ZenMethod
+    public static int removeManaInfuserRecipesByInputs(IItemStack[] inputs) {
+        List<ItemStack> stacks = readStacks(inputs, "Mana infuser input selectors cannot be empty");
+        return stacks == null ? 0 : InfuserRecipe.removeByInputs(stacks);
+    }
+
+    @ZenMethod
+    public static int removeManaInfuserRecipesByInputsAndOutput(IItemStack[] inputs,
+                                                                  IItemStack output) {
+        List<ItemStack> stacks = readStacks(inputs, "Mana infuser input selectors cannot be empty");
+        ItemStack result = stack(output);
+        if (stacks == null || result.isEmpty()) {
+            if (result.isEmpty()) {
+                error("Mana infuser output selector cannot be empty");
+            }
+            return 0;
+        }
+        return InfuserRecipe.removeByInputsAndOutput(stacks, result);
+    }
+
+    @ZenMethod
+    public static int removeAllManaInfuserRecipes() {
+        return InfuserRecipe.removeAllRecipes();
     }
 
     /** Four-argument ritual form: center, extra inputs, output and positioned runes. */
@@ -107,6 +169,54 @@ public final class MythicBotanyCraftTweaker {
                 positions.toArray(new RuneRitualRecipe.RunePosition[0])));
     }
 
+    @ZenMethod
+    public static int removeRuneRitualsByOutput(IItemStack output) {
+        return RuneRitualRegistry.removeByOutput(stack(output));
+    }
+
+    @ZenMethod
+    public static int removeRuneRitualsByInput(IItemStack input) {
+        return RuneRitualRegistry.removeByInput(stack(input));
+    }
+
+    @ZenMethod
+    public static int removeRuneRitualsByEntityInput(String entityInput) {
+        return RuneRitualRegistry.removeByEntityInput(normalize(entityInput));
+    }
+
+    @ZenMethod
+    public static int removeRuneRitualsByInputAndOutput(IItemStack center, IItemStack output) {
+        return RuneRitualRegistry.removeByCenterAndOutput(stack(center), stack(output));
+    }
+
+    @ZenMethod
+    public static int removeRuneRitualsByInputsAndOutput(IItemStack center, Object[] extras,
+                                                          IItemStack output) {
+        ItemStack centerStack = stack(center);
+        ItemStack outputStack = stack(output);
+        if (centerStack.isEmpty() || outputStack.isEmpty()) {
+            error("Rune ritual removal requires a non-empty center and output");
+            return 0;
+        }
+        List<RuneRitualRecipe.InputRequirement> itemInputs = new ArrayList<>();
+        List<String> entityInputs = new ArrayList<>();
+        if (extras != null) {
+            for (Object extra : extras) {
+                if (!readExtra(extra, itemInputs, entityInputs)) {
+                    error("Invalid rune ritual input selector: " + extra);
+                    return 0;
+                }
+            }
+        }
+        return RuneRitualRegistry.removeByInputsAndOutput(
+                centerStack, itemInputs, entityInputs, outputStack);
+    }
+
+    @ZenMethod
+    public static int removeAllRuneRituals() {
+        return RuneRitualRegistry.removeAllRecipes();
+    }
+
     /** Marks a string as an entity registry name in a mixed input list. */
     @ZenMethod
     public static String entity(String registryName) {
@@ -129,6 +239,23 @@ public final class MythicBotanyCraftTweaker {
         }
         ItemStack result = CraftTweakerMC.getItemStack(value);
         return result == null ? ItemStack.EMPTY : result.copy();
+    }
+
+    private static List<ItemStack> readStacks(IItemStack[] values, String emptyMessage) {
+        if (values == null || values.length == 0) {
+            error(emptyMessage);
+            return null;
+        }
+        List<ItemStack> stacks = new ArrayList<>();
+        for (IItemStack value : values) {
+            ItemStack item = stack(value);
+            if (item.isEmpty()) {
+                error("Recipe input selectors cannot contain empty stacks");
+                return null;
+            }
+            stacks.add(item);
+        }
+        return stacks;
     }
 
     private static boolean readExtra(Object value,

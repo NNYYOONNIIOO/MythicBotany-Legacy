@@ -135,6 +135,49 @@ public final class YggdrasilBranchRecipe {
         return Collections.unmodifiableList(new ArrayList<>(RECIPES));
     }
 
+    public static synchronized int removeByOutput(ItemStack output) {
+        registerDefaults();
+        if (output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.matches(output, recipe.output, false));
+    }
+
+    public static synchronized int removeByInput(ItemStack input) {
+        registerDefaults();
+        if (input == null || input.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.matches(input, recipe.input, false));
+    }
+
+    public static synchronized int removeByInputAndOutput(ItemStack input, ItemStack output) {
+        registerDefaults();
+        if (input == null || input.isEmpty() || output == null || output.isEmpty()) {
+            return 0;
+        }
+        return removeMatching(recipe -> RecipeStackMatcher.matches(input, recipe.input, false)
+                && RecipeStackMatcher.matches(output, recipe.output, false));
+    }
+
+    public static synchronized int removeAllRecipes() {
+        registerDefaults();
+        int count = RECIPES.size();
+        RECIPES.clear();
+        return count;
+    }
+
+    private static int removeMatching(java.util.function.Predicate<YggdrasilBranchRecipe> predicate) {
+        int removed = 0;
+        for (int i = RECIPES.size() - 1; i >= 0; i--) {
+            if (predicate.test(RECIPES.get(i))) {
+                RECIPES.remove(i);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
     /** Recipes shipped by MythicBotany itself; CraftTweaker additions are excluded. */
     public static List<YggdrasilBranchRecipe> getDefaultRecipes() {
         return Collections.unmodifiableList(new ArrayList<>(DEFAULT_RECIPES));

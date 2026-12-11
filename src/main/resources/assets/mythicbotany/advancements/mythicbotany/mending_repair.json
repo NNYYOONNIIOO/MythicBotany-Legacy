@@ -1,0 +1,11 @@
+{
+  "parent": "mythicbotany:mythicbotany/alfsteel",
+  "display": {
+    "icon": {"item": "mythicbotany:alfsteel_pylon"},
+    "title": {"translate": "advancements.mythicbotany.mythicbotany.mending_repair.title"},
+    "description": {"translate": "advancements.mythicbotany.mythicbotany.mending_repair.description"}
+  },
+  "criteria": {
+    "repair": {"trigger": "minecraft:impossible"}
+  }
+}

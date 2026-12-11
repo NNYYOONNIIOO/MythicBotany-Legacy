@@ -1,9 +1,5 @@
 package mythicbotany.item;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
@@ -12,7 +8,6 @@ import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import mythicbotany.registry.ModBlocks;
 import mythicbotany.registry.ModItems;
@@ -23,9 +18,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import vazkii.botania.common.item.relic.ItemThorRing;
 
-/** Shared ownership rules for Mjoellnir and its failed-return drop. */
+/** Shared ownership and placement rules for Mjoellnir. */
 public final class MjoellnirHandler {
-    public static final String RETURN_DROP_TAG = "mythicbotanyMjoellnirReturnDrop";
     private static final String GOLDEN_APPLE_UNTIL_TAG = "mythicbotanyGoldenAppleUntil";
     private static final long GOLDEN_APPLE_DURATION = 20L * 120L;
 
@@ -39,18 +33,7 @@ public final class MjoellnirHandler {
                 > player.world.getTotalWorldTime();
     }
 
-    /** Drops the hammer; conversion to its placed form is controlled by the config. */
-    public static void dropForFailedReturn(EntityPlayer player, ItemStack stack) {
-        if (player == null || stack == null || stack.isEmpty()) {
-            return;
-        }
-        EntityItem drop = player.dropItem(stack, false);
-        if (drop != null) {
-            drop.getEntityData().setBoolean(RETURN_DROP_TAG, true);
-        }
-    }
-
-    public static boolean convertFailedReturnDrop(EntityItem item) {
+    public static boolean convertLandedDrop(EntityItem item) {
         if (!MythicBotanyConfig.mjoellnirDropsBecomeBlocks
                 || item == null || item.isDead || !item.onGround || item.world.isRemote) {
             return false;
@@ -62,20 +45,28 @@ public final class MjoellnirHandler {
         BlockPos start = new BlockPos(MathHelper.floor(item.posX),
                 MathHelper.floor(item.getEntityBoundingBox().minY), MathHelper.floor(item.posZ));
         BlockPos pos = findPlacementPosition(item.world, start);
-        if (pos == null || !item.world.setBlockState(pos, ModBlocks.mjoellnir.getDefaultState(), 3)) {
+        if (pos == null || !placeHammer(item.world, pos, stack)) {
             return false;
         }
-        TileEntity tile = item.world.getTileEntity(pos);
-        if (!(tile instanceof TileMjoellnir)) {
-            item.world.setBlockToAir(pos);
-            return false;
-        }
-        ((TileMjoellnir) tile).setItem(stack.copy());
         item.setDead();
         return true;
     }
 
-    /** Stack automatic failed-return hammers vertically when their landing block is occupied. */
+    static boolean placeHammer(World world, BlockPos pos, ItemStack stack) {
+        net.minecraft.block.state.IBlockState previous = world.getBlockState(pos);
+        if (!world.setBlockState(pos, ModBlocks.mjoellnir.getDefaultState(), 3)) {
+            return false;
+        }
+        TileEntity tile = world.getTileEntity(pos);
+        if (!(tile instanceof TileMjoellnir)) {
+            world.setBlockState(pos, previous, 3);
+            return false;
+        }
+        ((TileMjoellnir) tile).setItem(stack.copy());
+        return true;
+    }
+
+    /** Stack landed hammers vertically when their landing block is occupied. */
     private static BlockPos findPlacementPosition(World world, BlockPos start) {
         if (!world.isBlockLoaded(start)) {
             return null;
@@ -126,19 +117,4 @@ public final class MjoellnirHandler {
         }
     }
 
-    @SubscribeEvent
-    public void onWorldTick(TickEvent.WorldTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || event.world.isRemote) {
-            return;
-        }
-        World world = event.world;
-        List<Entity> entities = new ArrayList<>(world.loadedEntityList);
-        for (Entity entity : entities) {
-            if (!(entity instanceof EntityItem) || entity.isDead) {
-                continue;
-            }
-            EntityItem item = (EntityItem) entity;
-            convertFailedReturnDrop(item);
-        }
-    }
 }

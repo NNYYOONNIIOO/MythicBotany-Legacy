@@ -34,7 +34,7 @@ public final class ModRegistry {
     public void registerItems(RegistryEvent.Register<Item> event) {
         event.getRegistry().registerAll(ModItems.ALL);
         for (Block block : ModBlocks.ALL) {
-            if (block == ModBlocks.mjoellnir) {
+            if (block == ModBlocks.mjoellnir || block == ModBlocks.returnPortal) {
                 continue;
             }
             ItemBlock itemBlock = new ItemBlock(block);
